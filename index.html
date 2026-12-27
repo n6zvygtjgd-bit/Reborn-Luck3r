@@ -3150,7 +3150,10 @@ function installOriginalLuck3r() {
   syncVisualBasket();
 }
 
-luck3rOriginalReady.then(() => installOriginalLuck3r());
+luck3rOriginalReady.then(() => {
+  installOriginalLuck3r();
+  installOriginalLuck3rInDeskScene();
+});
 
 const shoppers = [];
 const npcConfigs = [
@@ -8644,6 +8647,29 @@ let deskRig = null;
 let deskGlowMats = [];
 let lastWorldMode = null;
 
+function installOriginalLuck3rInDeskScene() {
+  if (!luck3rOriginalTemplate || !deskScene || !deskRig || deskRig.root?.userData?.originalLuck3r) return;
+  try {
+    const previous = deskRig.root;
+    const model = luck3rOriginalTemplate.clone(true);
+    const bounds = new THREE.Box3().setFromObject(model);
+    const size = bounds.getSize(new THREE.Vector3());
+    if (size.y > 0) model.scale.setScalar(1.82 / size.y);
+    const fitted = new THREE.Box3().setFromObject(model);
+    model.position.y -= fitted.min.y;
+    const wrapper = new THREE.Group();
+    wrapper.position.set(0, -0.34, -0.82);
+    wrapper.rotation.y = Math.PI;
+    wrapper.add(model);
+    wrapper.userData.originalLuck3r = true;
+    deskScene.remove(previous);
+    deskScene.add(wrapper);
+    deskRig = { root: wrapper, originalModel: model };
+  } catch (err) {
+    console.warn('Sostituzione Luck3r nella scena streaming non riuscita:', err);
+  }
+}
+
 function buildDeskScene() {
   deskScene = new THREE.Scene();
   deskScene.background = new THREE.Color(0x1c2723);
@@ -8870,7 +8896,9 @@ function buildDeskScene() {
   const cable = new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 16, 0.008, 6, false), M(0x14181a, 0.9));
   deskScene.add(cable);
 
-  // Luck3r seduto alla scrivania
+  // Luck3r alla postazione streaming: usa il GLB reale quando disponibile.
+  // Il piano della scrivania nasconde la parte inferiore del modello statico,
+  // mantenendo la composizione della scena e la sedia già presenti.
   try {
     deskRig = buildLuck3rRig(p2State.weightKg);
     deskRig.root.position.set(0, -0.34, -0.82);
@@ -8881,6 +8909,7 @@ function buildDeskScene() {
       if (deskRig.arms[0].fore) deskRig.arms[0].fore.rotation.x = -0.5;
       if (deskRig.arms[1].fore) deskRig.arms[1].fore.rotation.x = -0.5;
     }
+    installOriginalLuck3rInDeskScene();
   } catch (_) {}
 
   // insegna ON AIR
