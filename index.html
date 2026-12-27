@@ -3153,6 +3153,7 @@ function installOriginalLuck3r() {
 luck3rOriginalReady.then(() => {
   installOriginalLuck3r();
   installOriginalLuck3rInDeskScene();
+  window.__luck3rDeskGLBReady = !!luck3rOriginalTemplate;
 });
 
 const shoppers = [];
@@ -8648,25 +8649,50 @@ let deskGlowMats = [];
 let lastWorldMode = null;
 
 function installOriginalLuck3rInDeskScene() {
-  if (!luck3rOriginalTemplate || !deskScene || !deskRig || deskRig.root?.userData?.originalLuck3r) return;
+  // Sostituzione forzata del vecchio avatar nella scena della postazione streaming.
+  // La funzione è richiamata sia quando la scena viene costruita sia quando il GLB termina il caricamento.
+  if (!luck3rOriginalTemplate || !deskScene || !deskRig) return false;
   try {
-    const previous = deskRig.root;
+    const oldRoot = deskRig.root;
+    if (oldRoot && oldRoot.userData && oldRoot.userData.originalLuck3rDesk) return true;
+
+    const wrapper = new THREE.Group();
+    wrapper.name = 'LUCK3R_ORIGINALE_POSTAZIONE_STREAMING';
+    wrapper.position.set(0, -0.34, -0.82);
+    wrapper.rotation.y = Math.PI;
+
     const model = luck3rOriginalTemplate.clone(true);
+    model.name = 'LUCK3R_GLB_REALE_POSTAZIONE';
+    model.traverse((node) => {
+      if (node.isMesh) {
+        node.frustumCulled = false;
+        if (node.material) {
+          const mats = Array.isArray(node.material) ? node.material : [node.material];
+          mats.forEach((mat) => { if (mat) mat.needsUpdate = true; });
+        }
+      }
+    });
     const bounds = new THREE.Box3().setFromObject(model);
     const size = bounds.getSize(new THREE.Vector3());
     if (size.y > 0) model.scale.setScalar(1.82 / size.y);
     const fitted = new THREE.Box3().setFromObject(model);
+    const center = fitted.getCenter(new THREE.Vector3());
+    model.position.x -= center.x;
+    model.position.z -= center.z;
     model.position.y -= fitted.min.y;
-    const wrapper = new THREE.Group();
-    wrapper.position.set(0, -0.34, -0.82);
-    wrapper.rotation.y = Math.PI;
     wrapper.add(model);
+    wrapper.userData.originalLuck3rDesk = true;
     wrapper.userData.originalLuck3r = true;
-    deskScene.remove(previous);
+
+    // Rimuove davvero il vecchio rig dalla scena, non si limita a coprirlo.
+    if (oldRoot && oldRoot.parent) oldRoot.parent.remove(oldRoot);
+    if (oldRoot) oldRoot.visible = false;
     deskScene.add(wrapper);
-    deskRig = { root: wrapper, originalModel: model };
+    deskRig = { root: wrapper, originalModel: model, isOriginalDeskModel: true };
+    return true;
   } catch (err) {
-    console.warn('Sostituzione Luck3r nella scena streaming non riuscita:', err);
+    console.error('Sostituzione GLB Luck3r nella postazione streaming fallita:', err);
+    return false;
   }
 }
 
