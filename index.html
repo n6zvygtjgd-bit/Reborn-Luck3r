@@ -1494,10 +1494,10 @@ function createLuck3r130Visual(targetHeight = 1.82) {
   return holder;
 }
 let luck3r130Template = null;
-loadEmbeddedLuck3r130().then((template) => {
-  luck3r130Template = template;
-  if (template && typeof luck3rRig !== 'undefined') applyLuck3r130ToSupermarketRig(luck3rRig);
-});
+// Il GLB non viene decodificato all'apertura della pagina: su iPhone/iPad
+// il caricamento anticipato di una mesh molto densa può rallentare o bloccare
+// l'avvio. Verrà caricato solo quando il giocatore entra nel supermercato
+// oppure avvia Only Up.
 
 
 const envScene = new THREE.Scene();
@@ -9390,6 +9390,12 @@ confirmDietAndStartSupermarket = function() {
   ui.endcard.style.display = 'none';
   ui.startcard.style.display = 'block';
   resetSupermarketSession(false);
+  // Caricamento differito del personaggio: non interferisce con il menu iniziale.
+  loadEmbeddedLuck3r130().then((template) => {
+    if (template && typeof luck3rRig !== 'undefined') {
+      applyLuck3r130ToSupermarketRig(luck3rRig);
+    }
+  });
   origConfirmDietFn();
 };
 
